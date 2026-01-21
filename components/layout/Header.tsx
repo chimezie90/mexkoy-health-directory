@@ -46,7 +46,7 @@ export function Header() {
               <Stethoscope className="h-4 w-4" />
               AI Doctor
             </Link>
-            {session?.user.role === "PATIENT" && (
+            {session?.user?.role === "PATIENT" && (
               <Link
                 href="/dashboard"
                 className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
@@ -54,7 +54,7 @@ export function Header() {
                 My Health
               </Link>
             )}
-            {session?.user.role === "ADMIN" && (
+            {session?.user?.role === "ADMIN" && (
               <Link
                 href="/admin"
                 className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
@@ -72,9 +72,9 @@ export function Header() {
               <div className="flex items-center space-x-4">
                 <Link href="/dashboard">
                   <Avatar className="h-8 w-8 cursor-pointer">
-                    <AvatarImage src={session.user.image ?? undefined} />
+                    <AvatarImage src={session.user?.image ?? undefined} />
                     <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                      {getInitials(session.user.name || "User")}
+                      {getInitials(session.user?.name || "User")}
                     </AvatarFallback>
                   </Avatar>
                 </Link>
@@ -133,7 +133,7 @@ export function Header() {
                 <Stethoscope className="h-4 w-4" />
                 AI Doctor
               </Link>
-              {session?.user.role === "PATIENT" && (
+              {session?.user?.role === "PATIENT" && (
                 <Link
                   href="/dashboard"
                   className="text-sm font-medium py-2 hover:text-primary"
@@ -142,7 +142,7 @@ export function Header() {
                   My Health
                 </Link>
               )}
-              {session?.user.role === "ADMIN" && (
+              {session?.user?.role === "ADMIN" && (
                 <Link
                   href="/admin"
                   className="text-sm font-medium py-2 hover:text-primary"
@@ -157,13 +157,13 @@ export function Header() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
                       <Avatar className="h-8 w-8">
-                        <AvatarImage src={session.user.image ?? undefined} />
+                        <AvatarImage src={session.user?.image ?? undefined} />
                         <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                          {getInitials(session.user.name || "User")}
+                          {getInitials(session.user?.name || "User")}
                         </AvatarFallback>
                       </Avatar>
                       <span className="text-sm font-medium">
-                        {session.user.name}
+                        {session.user?.name}
                       </span>
                     </div>
                     <Button
