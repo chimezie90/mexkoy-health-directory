@@ -30,6 +30,8 @@ export const providerSchema = z.object({
     "PRIVATE_PRACTICE",
     "DIAGNOSTIC_CENTER",
     "PHARMACY",
+    "INDIVIDUAL",
+    "TELEHEALTH",
   ]),
   bio: z.string().max(1000, "Bio must be 1000 characters or less").optional(),
   address: z.string().min(10, "Please enter a complete address"),
@@ -61,6 +63,8 @@ export const searchProvidersSchema = z.object({
       "PRIVATE_PRACTICE",
       "DIAGNOSTIC_CENTER",
       "PHARMACY",
+      "INDIVIDUAL",
+      "TELEHEALTH",
     ])
     .optional(),
   minRating: z.number().min(0).max(5).optional(),

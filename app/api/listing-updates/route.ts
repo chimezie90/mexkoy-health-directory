@@ -8,6 +8,17 @@ const CONSENSUS_CONFIG = {
   votingWindowHours: 48,
 }
 
+// Whitelist of fields that can be updated through crowdsourcing
+// Security: Prevents field injection attacks on sensitive fields like isVerified, userId
+const ALLOWED_UPDATE_FIELDS = [
+  "address",
+  "phone",
+  "consultationFee",
+  "bio",
+  "practiceName",
+  "isAvailable",
+] as const
+
 export async function POST(request: NextRequest) {
   try {
     const session = await auth()
@@ -26,6 +37,17 @@ export async function POST(request: NextRequest) {
     }
 
     const { providerId, field, newValue } = validated.data
+
+    // Security: Validate field against whitelist to prevent injection attacks
+    if (!ALLOWED_UPDATE_FIELDS.includes(field as typeof ALLOWED_UPDATE_FIELDS[number])) {
+      return NextResponse.json(
+        {
+          error: "This field cannot be updated through crowdsourcing",
+          allowedFields: ALLOWED_UPDATE_FIELDS,
+        },
+        { status: 400 }
+      )
+    }
 
     // Check if provider exists
     const provider = await prisma.provider.findUnique({
