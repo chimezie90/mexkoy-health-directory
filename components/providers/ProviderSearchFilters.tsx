@@ -39,11 +39,11 @@ export function ProviderSearchFilters({
   const searchParams = useSearchParams()
 
   const [query, setQuery] = useState(currentFilters.q || "")
-  const [specialty, setSpecialty] = useState(currentFilters.specialty || "")
+  const [specialty, setSpecialty] = useState(currentFilters.specialty || "all")
   const [state, setState] = useState(currentFilters.state || "")
   const [lga, setLga] = useState(currentFilters.lga || "")
-  const [practiceType, setPracticeType] = useState(currentFilters.type || "")
-  const [minRating, setMinRating] = useState(currentFilters.minRating || "")
+  const [practiceType, setPracticeType] = useState(currentFilters.type || "all")
+  const [minRating, setMinRating] = useState(currentFilters.minRating || "all")
   const [verifiedOnly, setVerifiedOnly] = useState(
     currentFilters.verified === "true"
   )
@@ -71,11 +71,11 @@ export function ProviderSearchFilters({
   const applyFilters = () => {
     const queryString = createQueryString({
       q: query || undefined,
-      specialty: specialty || undefined,
+      specialty: specialty === "all" ? undefined : specialty,
       state: state || undefined,
       lga: lga || undefined,
-      type: practiceType || undefined,
-      minRating: minRating || undefined,
+      type: practiceType === "all" ? undefined : practiceType,
+      minRating: minRating === "all" ? undefined : minRating,
       verified: verifiedOnly ? "true" : undefined,
     })
 
@@ -84,22 +84,22 @@ export function ProviderSearchFilters({
 
   const clearFilters = () => {
     setQuery("")
-    setSpecialty("")
+    setSpecialty("all")
     setState("")
     setLga("")
-    setPracticeType("")
-    setMinRating("")
+    setPracticeType("all")
+    setMinRating("all")
     setVerifiedOnly(false)
     router.push("/providers")
   }
 
   const hasActiveFilters =
     query ||
-    specialty ||
+    (specialty && specialty !== "all") ||
     state ||
     lga ||
-    practiceType ||
-    minRating ||
+    (practiceType && practiceType !== "all") ||
+    (minRating && minRating !== "all") ||
     verifiedOnly
 
   return (
@@ -142,7 +142,7 @@ export function ProviderSearchFilters({
             <SelectValue placeholder="All specialties" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All specialties</SelectItem>
+            <SelectItem value="all">All specialties</SelectItem>
             {specialties.map((s) => (
               <SelectItem key={s.id} value={s.id}>
                 {s.name}
@@ -172,7 +172,7 @@ export function ProviderSearchFilters({
             <SelectValue placeholder="All types" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All types</SelectItem>
+            <SelectItem value="all">All types</SelectItem>
             <SelectItem value="INDIVIDUAL">Individual Practice</SelectItem>
             <SelectItem value="CLINIC">Clinic</SelectItem>
             <SelectItem value="HOSPITAL">Hospital</SelectItem>
@@ -191,7 +191,7 @@ export function ProviderSearchFilters({
             <SelectValue placeholder="Any rating" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">Any rating</SelectItem>
+            <SelectItem value="all">Any rating</SelectItem>
             <SelectItem value="4.5">4.5+ stars</SelectItem>
             <SelectItem value="4">4+ stars</SelectItem>
             <SelectItem value="3.5">3.5+ stars</SelectItem>
