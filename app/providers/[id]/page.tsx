@@ -29,8 +29,8 @@ interface ProviderPageProps {
 
 // Use React cache to deduplicate queries between generateMetadata and page component
 const getProvider = cache(async (id: string) => {
-  return prisma.provider.findUnique({
-    where: { id, deletedAt: null },
+  return prisma.provider.findFirst({
+    where: { id, deletedAt: null, userId: { not: null } },
     include: {
       user: {
         select: {
@@ -69,7 +69,7 @@ export async function generateMetadata({ params }: ProviderPageProps) {
     return { title: "Provider Not Found" }
   }
 
-  const name = provider.practiceName || provider.user.name || "Healthcare Provider"
+  const name = provider.practiceName || provider.user?.name || "Healthcare Provider"
 
   return {
     title: `${name} - Healthcare Provider`,
@@ -88,7 +88,7 @@ export default async function ProviderPage({ params }: ProviderPageProps) {
     notFound()
   }
 
-  const displayName = provider.practiceName || provider.user.name || "Unknown Provider"
+  const displayName = provider.practiceName || provider.user?.name || "Unknown Provider"
   const location = [provider.address, provider.lga?.name, provider.state?.name]
     .filter(Boolean)
     .join(", ")
@@ -111,9 +111,9 @@ export default async function ProviderPage({ params }: ProviderPageProps) {
           <div className="flex flex-col md:flex-row gap-6 mb-8">
             {/* Avatar */}
             <div className="relative h-32 w-32 shrink-0">
-              {provider.user.image ? (
+              {provider.user?.image ? (
                 <Image
-                  src={provider.user.image}
+                  src={provider.user?.image}
                   alt={displayName}
                   fill
                   className="rounded-xl object-cover"
@@ -171,9 +171,9 @@ export default async function ProviderPage({ params }: ProviderPageProps) {
 
               {/* Quick actions */}
               <div className="flex flex-wrap gap-3">
-                {provider.user.phone && (
+                {provider.user?.phone && (
                   <Button asChild>
-                    <a href={`tel:${provider.user.phone}`}>
+                    <a href={`tel:${provider.user?.phone}`}>
                       <Phone className="h-4 w-4 mr-2" />
                       Call Now
                     </a>
@@ -303,26 +303,26 @@ export default async function ProviderPage({ params }: ProviderPageProps) {
                   <CardTitle>Contact Information</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {provider.user.phone && (
+                  {provider.user?.phone && (
                     <div className="flex items-center gap-3">
                       <Phone className="h-5 w-5 text-muted-foreground" />
                       <a
-                        href={`tel:${provider.user.phone}`}
+                        href={`tel:${provider.user?.phone}`}
                         className="hover:text-primary"
                       >
-                        {provider.user.phone}
+                        {provider.user?.phone}
                       </a>
                     </div>
                   )}
 
-                  {provider.user.email && (
+                  {provider.user?.email && (
                     <div className="flex items-center gap-3">
                       <Mail className="h-5 w-5 text-muted-foreground" />
                       <a
-                        href={`mailto:${provider.user.email}`}
+                        href={`mailto:${provider.user?.email}`}
                         className="hover:text-primary"
                       >
-                        {provider.user.email}
+                        {provider.user?.email}
                       </a>
                     </div>
                   )}

@@ -29,6 +29,7 @@ export async function ProviderGrid({ searchParams }: ProviderGridProps) {
   const where: Record<string, unknown> = {
     deletedAt: null,
     isAvailable: true,
+    userId: { not: null },
   }
 
   if (searchParams.q) {
@@ -150,8 +151,17 @@ export async function ProviderGrid({ searchParams }: ProviderGridProps) {
     )
   }
 
+  // Narrow to claimed providers — query filters userId: { not: null } but Prisma
+  // doesn't propagate that narrowing to types, so do it explicitly here.
+  type ClaimedProvider = (typeof providers)[number] & {
+    user: NonNullable<(typeof providers)[number]["user"]>
+  }
+  const claimedProviders = providers.filter(
+    (p): p is ClaimedProvider => p.user !== null
+  )
+
   // Transform providers for map view (convert Decimal to number)
-  const mapProviders = providers.map((p) => ({
+  const mapProviders = claimedProviders.map((p) => ({
     id: p.id,
     practiceName: p.practiceName,
     address: p.address,
@@ -168,7 +178,7 @@ export async function ProviderGrid({ searchParams }: ProviderGridProps) {
     <ProviderViewToggle providers={mapProviders} total={total}>
       {/* Provider grid */}
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        {providers.map((provider: ProviderCardProps) => (
+        {claimedProviders.map((provider) => (
           <ProviderCard key={provider.id} provider={provider} />
         ))}
       </div>

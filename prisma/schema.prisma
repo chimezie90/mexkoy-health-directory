@@ -26,6 +26,9 @@ model User {
   reviews         Review[]
   sessions        Session[]
   hospitalReviews HospitalReview[]
+  claimedHospitals Hospital[] @relation("HospitalOwner")
+  triageSessions  TriageSession[] @relation("UserTriageSessions")
+  bookings        Booking[]
 
   @@index([email])
   @@index([role])
@@ -89,38 +92,55 @@ model LGA {
 }
 
 model Provider {
-  id              String          @id @default(cuid())
-  userId          String          @unique
-  licenseNumber   String          @unique
-  specialtyId     String
-  practiceName    String?
-  practiceType    PracticeType
-  bio             String?
-  address         String
-  stateId         String
-  lgaId           String
-  latitude        Float?
-  longitude       Float?
-  consultationFee Decimal         @db.Decimal(10, 2)
-  isVerified      Boolean         @default(false)
-  isAvailable     Boolean         @default(true)
-  averageRating   Float           @default(0)
-  totalReviews    Int             @default(0)
-  isTestData      Boolean         @default(false)
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  deletedAt       DateTime?
-  listingUpdates  ListingUpdate[]
-  lga             LGA             @relation(fields: [lgaId], references: [id])
-  specialty       Specialty       @relation(fields: [specialtyId], references: [id])
-  state           NigerianState   @relation(fields: [stateId], references: [id])
-  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reviews         Review[]
+  id                 String              @id @default(cuid())
+  userId             String?             @unique
+  licenseNumber      String              @unique
+  specialtyId        String
+  practiceName       String?
+  practiceType       PracticeType
+  bio                String?
+  address            String
+  stateId            String
+  lgaId              String
+  latitude           Float?
+  longitude          Float?
+  consultationFee    Decimal             @db.Decimal(10, 2)
+  isVerified         Boolean             @default(false)
+  isAvailable        Boolean             @default(true)
+  averageRating      Float               @default(0)
+  totalReviews       Int                 @default(0)
+  isTestData         Boolean             @default(false)
+
+  // Cathedral: regulator registration
+  registrationBody   RegistrationBody?
+  registrationFolio  String?
+  registrationYear   Int?
+  registrationStatus RegistrationStatus  @default(UNVERIFIED)
+  dataflowPsvId      String?
+
+  // Cathedral: provenance + decay
+  primarySource      IngestionSource     @default(MANUAL_CURATION)
+  fetchedAt          DateTime            @default(now())
+  decayAt            DateTime?
+
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  deletedAt          DateTime?
+  listingUpdates     ListingUpdate[]
+  lga                LGA                 @relation(fields: [lgaId], references: [id])
+  specialty          Specialty           @relation(fields: [specialtyId], references: [id])
+  state              NigerianState       @relation(fields: [stateId], references: [id])
+  user               User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews            Review[]
+  affiliations       Affiliation[]
+  bookings           Booking[]
 
   @@index([stateId, lgaId])
   @@index([specialtyId])
   @@index([isVerified, isAvailable])
   @@index([averageRating])
+  @@index([registrationBody, registrationFolio])
+  @@index([primarySource, fetchedAt])
 }
 
 model Specialty {
@@ -242,16 +262,32 @@ model ListingVote {
 }
 
 model TriageSession {
-  id        String          @id @default(cuid())
-  patientId String
-  outcome   TriageOutcome?
-  summary   String?
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-  messages  TriageMessage[]
-  patient   Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  id               String          @id @default(cuid())
+  patientId        String?
+  userId           String?
+  sessionId        String?
+  languageCode     String          @default("en")
+  complaintText    String?         @db.Text
+  triageResult     Json?
+  recommendations  Json?
+  chosenHospitalId String?
+  bookingId        String?         @unique
+  outcome          TriageOutcome?
+  summary          String?
+  startedAt        DateTime        @default(now())
+  completedAt      DateTime?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  messages         TriageMessage[]
+  patient          Patient?        @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  user             User?           @relation("UserTriageSessions", fields: [userId], references: [id])
+  chosenHospital   Hospital?       @relation(fields: [chosenHospitalId], references: [id])
+  booking          Booking?        @relation(fields: [bookingId], references: [id])
 
   @@index([patientId])
+  @@index([userId, startedAt])
+  @@index([sessionId])
+  @@index([chosenHospitalId])
   @@index([createdAt])
 }
 
@@ -287,6 +323,7 @@ model AuditLog {
 enum UserRole {
   PATIENT
   PROVIDER
+  FACILITY_ADMIN
   ADMIN
 }
 
@@ -407,6 +444,16 @@ model Hospital {
   dataSource    String?
   lastEnriched  DateTime?
 
+  // Cathedral: provenance + verification
+  primarySource         IngestionSource @default(MANUAL_CURATION)
+  fetchedAt             DateTime        @default(now())
+  decayAt               DateTime?
+  ownerClaimedByUserId  String?
+  patientVisitCount     Int             @default(0)
+  verificationScore     Int             @default(0)
+  lastPowerStatus       PowerStatus?
+  lastPowerReportedAt   DateTime?
+
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   deletedAt     DateTime?
@@ -415,6 +462,11 @@ model Hospital {
   state         NigerianState  @relation(fields: [stateId], references: [id])
   lga           LGA?           @relation(fields: [lgaId], references: [id])
   reviews       HospitalReview[]
+  ownerClaimedBy User?         @relation("HospitalOwner", fields: [ownerClaimedByUserId], references: [id])
+  affiliations  Affiliation[]
+  triageSessions TriageSession[]
+  bookings      Booking[]
+  statusReports FacilityStatusReport[]
 
   @@index([stateId])
   @@index([type])
@@ -422,6 +474,9 @@ model Hospital {
   @@index([averageRating])
   @@index([type, stateId, isActive])
   @@index([isActive, averageRating])
+  @@index([primarySource, fetchedAt])
+  @@index([verificationScore])
+  @@index([ownerClaimedByUserId])
 }
 
 model HospitalReview {
@@ -444,4 +499,245 @@ model HospitalReview {
   @@index([hospitalId])
   @@index([rating])
   @@index([hospitalId, rating])
+}
+
+// =============================================================================
+// CATHEDRAL: Anambra Healthcare OS schema
+// See plans/feat-anambra-data-sourcing.md for design rationale.
+// =============================================================================
+
+// Affiliation: which practitioner works at which facility, in what role.
+// One Provider can be at multiple Hospitals; isPrimary flags the main one.
+model Affiliation {
+  id                  String              @id @default(cuid())
+  providerId          String
+  hospitalId          String
+  role                String
+  isPrimary           Boolean             @default(false)
+  startDate           DateTime?
+  endDate             DateTime?
+  verificationStatus  VerificationStatus  @default(PENDING)
+  source              IngestionSource
+  attestedByUserId    String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  provider            Provider            @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  hospital            Hospital            @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, hospitalId])
+  @@index([hospitalId, verificationStatus])
+  @@index([providerId, isPrimary])
+}
+
+// IngestionRun: one execution of an adapter (manual, OSM, DataFlow, etc.).
+model IngestionRun {
+  id              String              @id @default(cuid())
+  adapterName     String
+  startedAt       DateTime            @default(now())
+  finishedAt      DateTime?
+  recordsIngested Int                 @default(0)
+  recordsErrored  Int                 @default(0)
+  recordsMerged   Int                 @default(0)
+  status          IngestionRunStatus  @default(RUNNING)
+  errorLog        String?             @db.Text
+  records         IngestionRecord[]
+
+  @@index([adapterName, startedAt])
+  @@index([status])
+}
+
+// IngestionRecord: one row from one adapter run, traceable to its source.
+// sourceFingerprint is unique per (adapter, source-id) e.g. "osm:way:12345".
+model IngestionRecord {
+  id                  String                @id @default(cuid())
+  runId               String
+  sourceFingerprint   String                @unique
+  rawPayload          Json
+  normalizedPayload   Json?
+  mergedIntoType      String?
+  mergedIntoId        String?
+  status              IngestionRecordStatus @default(PENDING)
+  notes               String?               @db.Text
+  createdAt           DateTime              @default(now())
+  run                 IngestionRun          @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, status])
+  @@index([mergedIntoType, mergedIntoId])
+}
+
+// VerificationSignal: time-series of trust signals against any subject.
+// Polymorphic over (subjectType, subjectId) — accepted smell for v1; see plan.
+model VerificationSignal {
+  id            String          @id @default(cuid())
+  subjectType   SubjectType
+  subjectId     String
+  signalType    SignalType
+  signalValue   Json
+  source        IngestionSource
+  recordedByUserId String?
+  recordedAt    DateTime        @default(now())
+  decayAt       DateTime
+  metadata      Json?
+
+  @@index([subjectType, subjectId, signalType])
+  @@index([decayAt])
+}
+
+// Booking: a patient's call-ahead or in-app booking to a facility.
+// Channel is how the booking was conveyed (WhatsApp, phone, in-app).
+model Booking {
+  id                String          @id @default(cuid())
+  patientUserId     String
+  hospitalId        String
+  providerId        String?
+  channel           BookingChannel
+  bookedAt          DateTime        @default(now())
+  scheduledFor      DateTime?
+  status            BookingStatus   @default(REQUESTED)
+  whatsappMessageId String?
+  visitedAt         DateTime?
+  visitConfirmedBy  VisitConfirmer?
+  notes             String?         @db.Text
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  patient           User            @relation(fields: [patientUserId], references: [id], onDelete: Cascade)
+  hospital          Hospital        @relation(fields: [hospitalId], references: [id])
+  provider          Provider?       @relation(fields: [providerId], references: [id])
+  triageSession     TriageSession?
+
+  @@index([patientUserId, bookedAt])
+  @@index([hospitalId, status])
+  @@index([status, bookedAt])
+}
+
+// FacilityStatusReport: facility self-reported operational signals via WhatsApp/SMS.
+// Power status, drug stock, on-call doctor — the operational substrate.
+model FacilityStatusReport {
+  id                String              @id @default(cuid())
+  hospitalId        String
+  reportType        StatusReportType
+  value             Json
+  reportedAt        DateTime            @default(now())
+  reportedVia       StatusChannel       @default(WHATSAPP)
+  reportedByPhone   String?
+  trustScore        Float               @default(0.5)
+  hospital          Hospital            @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@index([hospitalId, reportType, reportedAt])
+}
+
+// =============================================================================
+// CATHEDRAL ENUMS
+// =============================================================================
+
+enum RegistrationBody {
+  MDCN    // Medical and Dental Council of Nigeria
+  NMCN    // Nursing and Midwifery Council of Nigeria
+  PCN     // Pharmacists Council of Nigeria
+  MLSCN   // Medical Laboratory Science Council of Nigeria
+  ORCAN   // Optometrists and Contact Lens Practitioners Council
+  RAOPN   // Radiographers Registration Board of Nigeria
+  OTHER
+}
+
+enum RegistrationStatus {
+  ACTIVE
+  SUSPENDED
+  RETIRED
+  EXPIRED
+  UNVERIFIED
+}
+
+enum IngestionSource {
+  MANUAL_CURATION   // founder/researcher hand-entered
+  OSM               // OpenStreetMap Overpass
+  FEDERAL_STATIC    // health.gov.ng/hospitals scrape
+  ASHFRA_UPLOAD     // CSV from Anambra state regulator
+  NHIA_FOI          // FOI'd NHIA accredited list
+  PATIENT_REPORT    // in-app "this isn't listed"
+  CLAIM_PROFILE     // facility/practitioner self-registered
+  DATAFLOW_PSV      // paid practitioner verification
+  WHATSAPP_REPORT   // facility self-status
+  EXISTING_SEED     // pre-cathedral seeded data
+}
+
+enum VerificationStatus {
+  PENDING
+  COMMUNITY_VERIFIED
+  OWNER_CLAIMED
+  ADMIN_VERIFIED
+  REGULATOR_VERIFIED
+  DISPUTED
+}
+
+enum SubjectType {
+  HOSPITAL
+  PROVIDER
+  AFFILIATION
+}
+
+enum SignalType {
+  REGULATOR_VERIFIED
+  OWNER_CLAIMED
+  PATIENT_VISIT_CONFIRMED
+  PEER_ATTESTATION
+  POWER_STATUS_REPORT
+  DRUG_STOCK_REPORT
+  STALENESS_DECAY
+  TAKEDOWN_REQUEST
+}
+
+enum IngestionRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+  PARTIAL
+}
+
+enum IngestionRecordStatus {
+  PENDING
+  MERGED
+  REJECTED
+  DUPLICATE
+  DISPUTE
+}
+
+enum BookingChannel {
+  WHATSAPP
+  PHONE
+  IN_APP
+}
+
+enum BookingStatus {
+  REQUESTED
+  CONFIRMED
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+}
+
+enum VisitConfirmer {
+  PATIENT
+  FACILITY
+  NEITHER
+}
+
+enum StatusReportType {
+  POWER
+  DRUG_STOCK
+  ON_CALL
+  CAPACITY
+}
+
+enum StatusChannel {
+  WHATSAPP
+  SMS
+  IN_APP
+}
+
+enum PowerStatus {
+  UP
+  DOWN
+  GENERATOR
+  UNKNOWN
 }
