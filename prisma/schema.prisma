@@ -7,25 +7,25 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// User Management
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  emailVerified DateTime?
-  password      String?
-  name          String
-  phone         String?
-  image         String?
-  role          UserRole  @default(PATIENT)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  patient   Patient?
-  provider  Provider?
-  reviews   Review[]
-  auditLogs AuditLog[]
-  accounts  Account[]
-  sessions  Session[]
+  id              String           @id @default(cuid())
+  email           String           @unique
+  emailVerified   DateTime?
+  password        String?
+  name            String
+  phone           String?
+  image           String?
+  role            UserRole         @default(PATIENT)
+  isTestData      Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  accounts        Account[]
+  auditLogs       AuditLog[]
+  patient         Patient?
+  provider        Provider?
+  reviews         Review[]
+  sessions        Session[]
+  hospitalReviews HospitalReview[]
 
   @@index([email])
   @@index([role])
@@ -37,15 +37,14 @@ model Account {
   type              String
   provider          String
   providerAccountId String
-  refresh_token     String? @db.Text
-  access_token      String? @db.Text
+  refresh_token     String?
+  access_token      String?
   expires_at        Int?
   token_type        String?
   scope             String?
-  id_token          String? @db.Text
+  id_token          String?
   session_state     String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
 }
@@ -66,20 +65,14 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
-enum UserRole {
-  PATIENT
-  PROVIDER
-  ADMIN
-}
-
-// Nigerian Location Tables (typed, not strings)
 model NigerianState {
   id        String     @id @default(cuid())
   name      String     @unique
   code      String     @unique
   lgas      LGA[]
-  providers Provider[]
   patients  Patient[]
+  providers Provider[]
+  hospitals Hospital[]
 }
 
 model LGA {
@@ -87,42 +80,42 @@ model LGA {
   name      String
   stateId   String
   state     NigerianState @relation(fields: [stateId], references: [id])
-  providers Provider[]
   patients  Patient[]
+  providers Provider[]
+  hospitals Hospital[]
 
   @@unique([name, stateId])
   @@index([stateId])
 }
 
-// Healthcare Providers
 model Provider {
-  id              String        @id @default(cuid())
-  userId          String        @unique
-  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  licenseNumber   String        @unique
+  id              String          @id @default(cuid())
+  userId          String          @unique
+  licenseNumber   String          @unique
   specialtyId     String
-  specialty       Specialty     @relation(fields: [specialtyId], references: [id])
   practiceName    String?
   practiceType    PracticeType
   bio             String?
   address         String
   stateId         String
-  state           NigerianState @relation(fields: [stateId], references: [id])
   lgaId           String
-  lga             LGA           @relation(fields: [lgaId], references: [id])
   latitude        Float?
   longitude       Float?
-  consultationFee Decimal       @db.Decimal(10, 2)
-  isVerified      Boolean       @default(false)
-  isAvailable     Boolean       @default(true)
-  averageRating   Float         @default(0)
-  totalReviews    Int           @default(0)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  consultationFee Decimal         @db.Decimal(10, 2)
+  isVerified      Boolean         @default(false)
+  isAvailable     Boolean         @default(true)
+  averageRating   Float           @default(0)
+  totalReviews    Int             @default(0)
+  isTestData      Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
   deletedAt       DateTime?
-
-  reviews        Review[]
-  listingUpdates ListingUpdate[]
+  listingUpdates  ListingUpdate[]
+  lga             LGA             @relation(fields: [lgaId], references: [id])
+  specialty       Specialty       @relation(fields: [specialtyId], references: [id])
+  state           NigerianState   @relation(fields: [stateId], references: [id])
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews         Review[]
 
   @@index([stateId, lgaId])
   @@index([specialtyId])
@@ -137,6 +130,166 @@ model Specialty {
   providers Provider[]
 }
 
+model Patient {
+  id             String           @id @default(cuid())
+  userId         String           @unique
+  dateOfBirth    DateTime?
+  gender         Gender?
+  bloodType      BloodType?
+  allergies      String[]
+  conditions     String[]
+  stateId        String?
+  lgaId          String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  medicalRecords MedicalRecord[]
+  lga            LGA?             @relation(fields: [lgaId], references: [id])
+  state          NigerianState?   @relation(fields: [stateId], references: [id])
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consents       PatientConsent[]
+  triageSessions TriageSession[]
+
+  @@index([stateId, lgaId])
+}
+
+model PatientConsent {
+  id          String      @id @default(cuid())
+  patientId   String
+  consentType ConsentType
+  granted     Boolean
+  grantedAt   DateTime?
+  revokedAt   DateTime?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  patient     Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@unique([patientId, consentType])
+  @@index([patientId])
+}
+
+model MedicalRecord {
+  id          String     @id @default(cuid())
+  patientId   String
+  type        RecordType
+  title       String
+  description String?
+  fileUrl     String?
+  fileKey     String?
+  checksum    String?
+  recordDate  DateTime
+  version     Int        @default(1)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  deletedAt   DateTime?
+  patient     Patient    @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, type])
+  @@index([recordDate])
+}
+
+model Review {
+  id         String    @id @default(cuid())
+  userId     String
+  providerId String
+  rating     Int
+  title      String?
+  comment    String?
+  isVerified Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+  provider   Provider  @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, providerId])
+  @@index([providerId, rating])
+  @@index([createdAt])
+}
+
+model ListingUpdate {
+  id           String        @id @default(cuid())
+  providerId   String
+  field        String
+  oldValue     String?
+  newValue     String
+  status       UpdateStatus  @default(PENDING)
+  votesFor     Int           @default(0)
+  votesAgainst Int           @default(0)
+  submittedBy  String
+  expiresAt    DateTime
+  createdAt    DateTime      @default(now())
+  resolvedAt   DateTime?
+  provider     Provider      @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  votes        ListingVote[]
+
+  @@index([providerId, status])
+  @@index([expiresAt])
+  @@index([status, createdAt])
+}
+
+model ListingVote {
+  id        String        @id @default(cuid())
+  updateId  String
+  userId    String
+  vote      Boolean
+  createdAt DateTime      @default(now())
+  update    ListingUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
+
+  @@unique([updateId, userId])
+  @@index([updateId])
+}
+
+model TriageSession {
+  id        String          @id @default(cuid())
+  patientId String
+  outcome   TriageOutcome?
+  summary   String?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  messages  TriageMessage[]
+  patient   Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+  @@index([createdAt])
+}
+
+model TriageMessage {
+  id        String        @id @default(cuid())
+  sessionId String
+  role      MessageRole
+  content   String
+  createdAt DateTime      @default(now())
+  session   TriageSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String
+  oldValue   Json?
+  newValue   Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+enum UserRole {
+  PATIENT
+  PROVIDER
+  ADMIN
+}
+
 enum PracticeType {
   HOSPITAL
   CLINIC
@@ -145,30 +298,6 @@ enum PracticeType {
   PHARMACY
   INDIVIDUAL
   TELEHEALTH
-}
-
-// Patient Records
-model Patient {
-  id         String         @id @default(cuid())
-  userId     String         @unique
-  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  dateOfBirth DateTime?
-  gender     Gender?
-  bloodType  BloodType?
-  allergies  String[]
-  conditions String[]
-  stateId    String?
-  state      NigerianState? @relation(fields: [stateId], references: [id])
-  lgaId      String?
-  lga        LGA?           @relation(fields: [lgaId], references: [id])
-  createdAt  DateTime       @default(now())
-  updatedAt  DateTime       @updatedAt
-
-  medicalRecords MedicalRecord[]
-  triageSessions TriageSession[]
-  consents       PatientConsent[]
-
-  @@index([stateId, lgaId])
 }
 
 enum Gender {
@@ -189,50 +318,11 @@ enum BloodType {
   O_NEGATIVE
 }
 
-// NDPA Consent Management
-model PatientConsent {
-  id          String      @id @default(cuid())
-  patientId   String
-  patient     Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  consentType ConsentType
-  granted     Boolean
-  grantedAt   DateTime?
-  revokedAt   DateTime?
-  ipAddress   String?
-  userAgent   String?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-
-  @@unique([patientId, consentType])
-  @@index([patientId])
-}
-
 enum ConsentType {
   DATA_PROCESSING
   MARKETING
   AI_TRIAGE
   DATA_SHARING
-}
-
-// Medical Records with versioning
-model MedicalRecord {
-  id          String     @id @default(cuid())
-  patientId   String
-  patient     Patient    @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  type        RecordType
-  title       String
-  description String?
-  fileUrl     String?
-  fileKey     String?
-  checksum    String?
-  recordDate  DateTime
-  version     Int        @default(1)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  deletedAt   DateTime?
-
-  @@index([patientId, type])
-  @@index([recordDate])
 }
 
 enum RecordType {
@@ -244,93 +334,11 @@ enum RecordType {
   OTHER
 }
 
-// Reviews
-model Review {
-  id         String    @id @default(cuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  providerId String
-  provider   Provider  @relation(fields: [providerId], references: [id], onDelete: Cascade)
-  rating     Int
-  title      String?
-  comment    String?
-  isVerified Boolean   @default(false)
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-  deletedAt  DateTime?
-
-  @@unique([userId, providerId])
-  @@index([providerId, rating])
-  @@index([createdAt])
-}
-
-// Crowdsourced Listing Updates
-model ListingUpdate {
-  id           String       @id @default(cuid())
-  providerId   String
-  provider     Provider     @relation(fields: [providerId], references: [id], onDelete: Cascade)
-  field        String
-  oldValue     String?
-  newValue     String
-  status       UpdateStatus @default(PENDING)
-  votesFor     Int          @default(0)
-  votesAgainst Int          @default(0)
-  submittedBy  String
-  expiresAt    DateTime
-  createdAt    DateTime     @default(now())
-  resolvedAt   DateTime?
-
-  votes ListingVote[]
-
-  @@index([providerId, status])
-  @@index([expiresAt])
-  @@index([status, createdAt])
-}
-
 enum UpdateStatus {
   PENDING
   APPROVED
   REJECTED
   CONTESTED
-}
-
-model ListingVote {
-  id        String        @id @default(cuid())
-  updateId  String
-  update    ListingUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
-  userId    String
-  vote      Boolean
-  createdAt DateTime      @default(now())
-
-  @@unique([updateId, userId])
-  @@index([updateId])
-}
-
-// AI Triage Sessions with proper message relation
-model TriageSession {
-  id        String         @id @default(cuid())
-  patientId String
-  patient   Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  outcome   TriageOutcome?
-  summary   String?
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
-
-  messages TriageMessage[]
-
-  @@index([patientId])
-  @@index([createdAt])
-}
-
-model TriageMessage {
-  id        String        @id @default(cuid())
-  sessionId String
-  session   TriageSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  role      MessageRole
-  content   String
-  createdAt DateTime      @default(now())
-
-  @@index([sessionId, createdAt])
 }
 
 enum MessageRole {
@@ -346,21 +354,94 @@ enum TriageOutcome {
   EMERGENCY
 }
 
-// Audit Logging for NDPA Compliance
-model AuditLog {
-  id         String   @id @default(cuid())
-  userId     String?
-  user       User?    @relation(fields: [userId], references: [id])
-  action     String
-  entityType String
-  entityId   String
-  oldValue   Json?
-  newValue   Json?
-  ipAddress  String?
-  userAgent  String?
-  createdAt  DateTime @default(now())
+enum HospitalType {
+  TEACHING_HOSPITAL
+  FEDERAL_MEDICAL_CENTRE
+  GENERAL_HOSPITAL
+  SPECIALIST_HOSPITAL
+  MILITARY_HOSPITAL
+  DISTRICT_HOSPITAL
+  PRIVATE_HOSPITAL
+}
 
-  @@index([userId])
-  @@index([entityType, entityId])
-  @@index([createdAt])
+model Hospital {
+  id            String         @id @default(cuid())
+  name          String
+  slug          String         @unique
+  type          HospitalType
+  description   String?
+
+  // Location
+  address       String
+  stateId       String
+  lgaId         String?
+  latitude      Float?
+  longitude     Float?
+
+  // Contact
+  phone         String?
+  email         String?
+  website       String?
+
+  // Facility Info
+  bedCount      Int?
+  services      String[]       @default([])
+  departments   String[]       @default([])
+  operatingHours Json?
+  amenities     String[]       @default([])
+
+  // Media
+  photos        String[]       @default([])
+  logoUrl       String?
+
+  // Accreditation
+  accreditedFor String[]       @default([])
+  accreditationBody String?
+
+  // Metadata
+  isVerified    Boolean        @default(false)
+  isActive      Boolean        @default(true)
+  averageRating Float          @default(0)
+  totalReviews  Int            @default(0)
+  isTestData    Boolean        @default(false)
+  dataSource    String?
+  lastEnriched  DateTime?
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+
+  // Relations
+  state         NigerianState  @relation(fields: [stateId], references: [id])
+  lga           LGA?           @relation(fields: [lgaId], references: [id])
+  reviews       HospitalReview[]
+
+  @@index([stateId])
+  @@index([type])
+  @@index([isVerified, isActive])
+  @@index([averageRating])
+  @@index([type, stateId, isActive])
+  @@index([isActive, averageRating])
+}
+
+model HospitalReview {
+  id          String    @id @default(cuid())
+  hospitalId  String
+  userId      String
+  rating      Int
+  title       String?
+  content     String
+  visitDate   DateTime?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  hospital    Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@unique([hospitalId, userId])
+  @@index([hospitalId])
+  @@index([rating])
+  @@index([hospitalId, rating])
 }

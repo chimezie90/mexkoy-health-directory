@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { prisma } from "@/lib/db"
 import { ProviderCard } from "./ProviderCard"
+import { ProviderViewToggle } from "./ProviderViewToggle"
 import { Button } from "@/components/ui/button"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import type { ComponentProps } from "react"
@@ -38,7 +39,13 @@ export async function ProviderGrid({ searchParams }: ProviderGridProps) {
   }
 
   if (searchParams.specialty) {
-    where.specialtyId = searchParams.specialty
+    // Support both specialty ID (UUID) and slug
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(searchParams.specialty)
+    if (isUuid) {
+      where.specialtyId = searchParams.specialty
+    } else {
+      where.specialty = { slug: searchParams.specialty }
+    }
   }
 
   if (searchParams.state) {
@@ -66,7 +73,19 @@ export async function ProviderGrid({ searchParams }: ProviderGridProps) {
   const [providers, total] = await Promise.all([
     prisma.provider.findMany({
       where,
-      include: {
+      select: {
+        id: true,
+        practiceName: true,
+        practiceType: true,
+        address: true,
+        latitude: true,
+        longitude: true,
+        consultationFee: true,
+        averageRating: true,
+        totalReviews: true,
+        isVerified: true,
+        isAvailable: true,
+        bio: true,
         user: {
           select: {
             name: true,
@@ -131,13 +150,22 @@ export async function ProviderGrid({ searchParams }: ProviderGridProps) {
     )
   }
 
-  return (
-    <div>
-      {/* Results count */}
-      <div className="mb-4 text-sm text-muted-foreground">
-        Showing {skip + 1}-{Math.min(skip + limit, total)} of {total} providers
-      </div>
+  // Transform providers for map view (convert Decimal to number)
+  const mapProviders = providers.map((p) => ({
+    id: p.id,
+    practiceName: p.practiceName,
+    address: p.address,
+    latitude: p.latitude,
+    longitude: p.longitude,
+    consultationFee: Number(p.consultationFee),
+    averageRating: p.averageRating,
+    isVerified: p.isVerified,
+    user: p.user,
+    specialty: p.specialty,
+  }))
 
+  return (
+    <ProviderViewToggle providers={mapProviders} total={total}>
       {/* Provider grid */}
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {providers.map((provider: ProviderCardProps) => (
@@ -200,6 +228,6 @@ export async function ProviderGrid({ searchParams }: ProviderGridProps) {
           </Button>
         </div>
       )}
-    </div>
+    </ProviderViewToggle>
   )
 }

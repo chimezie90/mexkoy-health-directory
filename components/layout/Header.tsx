@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useSession, signOut } from "next-auth/react"
-import { Menu, X, LogOut, Stethoscope, Heart } from "lucide-react"
+import { Menu, X, LogOut, Stethoscope, Heart, Building2 } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
@@ -38,6 +38,13 @@ export function Header() {
               className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
             >
               Find Providers
+            </Link>
+            <Link
+              href="/hospitals"
+              className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
+            >
+              <Building2 className="h-4 w-4" />
+              Hospitals
             </Link>
             <Link
               href="/ai-doctor"
@@ -124,6 +131,14 @@ export function Header() {
                 onClick={() => setMobileMenuOpen(false)}
               >
                 Find Providers
+              </Link>
+              <Link
+                href="/hospitals"
+                className="text-sm font-medium py-2 hover:text-primary flex items-center gap-2"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <Building2 className="h-4 w-4" />
+                Hospitals
               </Link>
               <Link
                 href="/ai-doctor"

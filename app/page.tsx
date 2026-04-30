@@ -285,7 +285,7 @@ export default async function HomePage() {
                 <Link href="/providers">Browse Providers</Link>
               </Button>
               <Button asChild variant="outline" size="lg">
-                <Link href="/auth/signup">Create Account</Link>
+                <Link href="/register">Create Account</Link>
               </Button>
             </div>
           </div>

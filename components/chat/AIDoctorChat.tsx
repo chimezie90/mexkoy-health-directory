@@ -15,6 +15,38 @@ interface Message {
   content: string
 }
 
+const STORAGE_KEY = "mexkoy-ai-chat-history"
+const SESSION_KEY = "mexkoy-ai-session-id"
+
+function getStoredMessages(): Message[] {
+  if (typeof window === "undefined") return []
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (stored) {
+      const parsed = JSON.parse(stored)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed
+      }
+    }
+  } catch {
+    // Ignore parse errors
+  }
+  return []
+}
+
+function getStoredSessionId(): string {
+  if (typeof window === "undefined") return crypto.randomUUID()
+  try {
+    const stored = localStorage.getItem(SESSION_KEY)
+    if (stored) return stored
+  } catch {
+    // Ignore errors
+  }
+  const newId = crypto.randomUUID()
+  localStorage.setItem(SESSION_KEY, newId)
+  return newId
+}
+
 export function AIDoctorChat() {
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -25,9 +57,27 @@ export function AIDoctorChat() {
   ])
   const [input, setInput] = useState("")
   const [isLoading, setIsLoading] = useState(false)
-  const [sessionId] = useState(() => crypto.randomUUID())
+  const [sessionId, setSessionId] = useState<string>("")
+  const [isHydrated, setIsHydrated] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  // Load from localStorage on mount
+  useEffect(() => {
+    const storedMessages = getStoredMessages()
+    if (storedMessages.length > 0) {
+      setMessages(storedMessages)
+    }
+    setSessionId(getStoredSessionId())
+    setIsHydrated(true)
+  }, [])
+
+  // Save to localStorage when messages change
+  useEffect(() => {
+    if (isHydrated && messages.length > 1) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(messages))
+    }
+  }, [messages, isHydrated])
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -136,14 +186,21 @@ export function AIDoctorChat() {
   }
 
   const handleNewChat = () => {
-    setMessages([
+    const welcomeMessage = [
       {
         id: "welcome",
-        role: "assistant",
+        role: "assistant" as const,
         content: AI_DOCTOR_WELCOME_MESSAGE,
       },
-    ])
+    ]
+    setMessages(welcomeMessage)
     setInput("")
+    // Clear localStorage and reset session
+    localStorage.removeItem(STORAGE_KEY)
+    localStorage.removeItem(SESSION_KEY)
+    const newSessionId = crypto.randomUUID()
+    localStorage.setItem(SESSION_KEY, newSessionId)
+    setSessionId(newSessionId)
   }
 
   return (
@@ -179,18 +236,18 @@ export function AIDoctorChat() {
               )}
 
               <div
-                className={`max-w-[80%] rounded-lg p-3 ${
+                className={`max-w-[80%] rounded-lg p-3 overflow-hidden ${
                   message.role === "user"
                     ? "bg-primary text-primary-foreground"
                     : "bg-muted"
                 }`}
               >
                 {message.role === "assistant" ? (
-                  <div className="prose prose-sm dark:prose-invert max-w-none">
+                  <div className="prose prose-sm dark:prose-invert max-w-none break-words overflow-wrap-anywhere [&_pre]:overflow-x-auto [&_pre]:max-w-full [&_code]:break-all [&_p]:break-words">
                     <ReactMarkdown>{message.content || "..."}</ReactMarkdown>
                   </div>
                 ) : (
-                  <p className="whitespace-pre-wrap">{message.content}</p>
+                  <p className="whitespace-pre-wrap break-words">{message.content}</p>
                 )}
               </div>
 
